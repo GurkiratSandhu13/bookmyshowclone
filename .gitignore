@@ -1,0 +1,13 @@
+# Dependencies
+node_modules/
+dist/
+build/
+.npm
+package-lock.json
+
+# Local Environment Secrets
+.env
+
+# OS Files
+.DS_Store
+Thumbs.db
