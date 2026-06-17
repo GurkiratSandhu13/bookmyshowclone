@@ -60,8 +60,24 @@ const publishToQueue = async (queue, message) => {
       await connect();
     }
     
+    let queueOptions = { durable: true };
+    if (['email.send', 'sms.send', 'push.send'].includes(queue)) {
+      const dlqExchange = 'dlq.exchange';
+      const dlqQueueName = `${queue}.dlq`;
+      
+      // Ensure DLQ exchange and queue exist and are bound
+      await channel.assertExchange(dlqExchange, 'direct', { durable: true });
+      await channel.assertQueue(dlqQueueName, { durable: true });
+      await channel.bindQueue(dlqQueueName, dlqExchange, dlqQueueName);
+      
+      queueOptions.arguments = {
+        'x-dead-letter-exchange': dlqExchange,
+        'x-dead-letter-routing-key': dlqQueueName
+      };
+    }
+    
     // Assert queue is durable
-    await channel.assertQueue(queue, { durable: true });
+    await channel.assertQueue(queue, queueOptions);
     
     const buffer = Buffer.from(JSON.stringify(message));
     // Send persistent message

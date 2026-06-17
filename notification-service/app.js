@@ -125,9 +125,25 @@ app.use(errorHandler);
 // Helper function to set up internal RabbitMQ consumers
 const setupConsumers = async (channel) => {
   // 1. Assert all target queues as durable
-  const queues = ['email.send', 'sms.send', 'push.send', 'booking.confirmed', 'payment.success'];
+  const queues = ['booking.confirmed', 'payment.success'];
   for (const queue of queues) {
     await channel.assertQueue(queue, { durable: true });
+  }
+
+  const sendQueues = ['email.send', 'sms.send', 'push.send'];
+  for (const queue of sendQueues) {
+    const dlqExchange = 'dlq.exchange';
+    const dlqQueueName = `${queue}.dlq`;
+    await channel.assertExchange(dlqExchange, 'direct', { durable: true });
+    await channel.assertQueue(dlqQueueName, { durable: true });
+    await channel.bindQueue(dlqQueueName, dlqExchange, dlqQueueName);
+    await channel.assertQueue(queue, {
+      durable: true,
+      arguments: {
+        'x-dead-letter-exchange': dlqExchange,
+        'x-dead-letter-routing-key': dlqQueueName
+      }
+    });
   }
 
   // 2. Consume from booking.confirmed queue

@@ -11,3 +11,6 @@ package-lock.json
 # OS Files
 .DS_Store
 Thumbs.db
+
+# Prometheus data
+data/

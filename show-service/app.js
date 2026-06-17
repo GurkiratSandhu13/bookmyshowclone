@@ -184,6 +184,7 @@ app.get('/shows/:id/seats', async (req, res, next) => {
       movieId: show.movieId,
       theatreName: theatre.name,
       screenNumber: show.screenNumber,
+      basePrice: show.basePrice,
       bookedSeats: show.bookedSeats,
       seatLayout: mappedLayout
     });
