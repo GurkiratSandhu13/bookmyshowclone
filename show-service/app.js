@@ -156,35 +156,57 @@ app.get('/shows/:id/seats', async (req, res, next) => {
     const flatSeats = screen.seatLayout.flat();
     const pipeline = redisClient.multi();
     
-    flatSeats.forEach(seatId => {
-      pipeline.exists(`seat_lock:${show._id}:${seatId}`);
+    flatSeats.forEach(seat => {
+      pipeline.exists(`seat_lock:${show._id}:${seat.seatId}`);
     });
     
     const existsResults = await pipeline.exec();
 
-    // Map the 2D layout with statuses: available, booked, locked
+    // Map the 2D layout with statuses: available, booked, locked, plus tier and price
     let seatIndex = 0;
     const mappedLayout = screen.seatLayout.map(row => {
-      return row.map(seatId => {
+      return row.map(seat => {
         let status = 'available';
         
-        if (show.bookedSeats.includes(seatId)) {
+        if (show.bookedSeats.includes(seat.seatId)) {
           status = 'booked';
         } else if (existsResults[seatIndex] === 1) {
           status = 'locked';
         }
         
+        const seatTier = seat.tier || 'normal';
+        const baseNormalPrice = show.tierPricing?.normal || 200;
+        let price = (show.tierPricing && typeof show.tierPricing[seatTier] === 'number')
+          ? show.tierPricing[seatTier]
+          : baseNormalPrice;
+        
+        if (price === 0) {
+          price = baseNormalPrice;
+        }
+
         seatIndex++;
-        return { seatId, status };
+        return { 
+          seatId: seat.seatId, 
+          status, 
+          tier: seatTier,
+          price 
+        };
       });
     });
+
+    const finalTierPricing = {
+      normal: show.tierPricing?.normal || 200,
+      executive: show.tierPricing?.executive || show.tierPricing?.normal || 200,
+      prime: show.tierPricing?.prime || show.tierPricing?.normal || 200,
+      recliner: show.tierPricing?.recliner || show.tierPricing?.normal || 200
+    };
 
     return res.status(200).json({
       showId: show._id,
       movieId: show.movieId,
       theatreName: theatre.name,
       screenNumber: show.screenNumber,
-      basePrice: show.basePrice,
+      tierPricing: finalTierPricing,
       bookedSeats: show.bookedSeats,
       seatLayout: mappedLayout
     });
@@ -198,7 +220,7 @@ app.get('/shows/:id/seats', async (req, res, next) => {
 
 // Route: Create Show (Admin only)
 app.post('/shows', requireAdmin, async (req, res, next) => {
-  const { movieId, theatreId, screenNumber, showDate, showTime, language, format, totalSeats, basePrice } = req.body;
+  const { movieId, theatreId, screenNumber, showDate, showTime, language, format, totalSeats, tierPricing, basePrice } = req.body;
   try {
     // Check if theatre exists and contains specified screen
     const theatre = await Theatre.findById(theatreId);
@@ -211,6 +233,8 @@ app.post('/shows', requireAdmin, async (req, res, next) => {
       return res.status(404).json({ error: `Screen ${screenNumber} not found on theatre` });
     }
 
+    const finalTierPricing = tierPricing || { normal: basePrice || 200 };
+
     const show = new Show({
       movieId,
       theatreId,
@@ -221,7 +245,7 @@ app.post('/shows', requireAdmin, async (req, res, next) => {
       format,
       totalSeats: totalSeats || screen.totalSeats,
       availableSeats: totalSeats || screen.totalSeats,
-      basePrice,
+      tierPricing: finalTierPricing,
       bookedSeats: []
     });
 
@@ -347,9 +371,9 @@ app.post('/theatres', requireAdmin, async (req, res, next) => {
   const { name, city, address, screens } = req.body;
   try {
     const screensWithLayouts = (screens || []).map(screen => {
-      const { screenNumber, totalSeats, rows, seatsPerRow } = screen;
+      const { screenNumber, totalSeats, rows, seatsPerRow, tierRowMap } = screen;
       // Generate the 2D layout dynamically
-      const seatLayout = generateSeatLayout(rows, seatsPerRow);
+      const seatLayout = generateSeatLayout({ rows, seatsPerRow, tierRowMap });
       return { screenNumber, totalSeats, seatLayout };
     });
 

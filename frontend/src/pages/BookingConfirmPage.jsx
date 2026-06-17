@@ -16,14 +16,12 @@ const BookingConfirmPage = () => {
 
   if (!selectedShow) return null;
 
-  const basePrice = selectedShow.basePrice;
-  const isPriceValid = basePrice !== undefined && basePrice !== null && !isNaN(Number(basePrice));
+  const grandTotal = selectedShow.grandTotal;
+  const isPriceValid = grandTotal !== undefined && grandTotal !== null && !isNaN(Number(grandTotal));
   
   if (!isPriceValid) {
-    console.error('BookingConfirmPage: basePrice is missing or invalid in selectedShow', selectedShow);
+    console.error('BookingConfirmPage: grandTotal is missing or invalid in selectedShow', selectedShow);
   }
-
-  const totalAmount = isPriceValid ? Number(basePrice) * selectedSeats.length : null;
 
   return (
     <div className="max-w-2xl mx-auto px-4 py-12">
@@ -76,11 +74,11 @@ const BookingConfirmPage = () => {
           <div>
             <span className="text-xs text-slate-400 block uppercase font-bold tracking-wider">Total Booking Amount</span>
             <span className="text-xs text-slate-400">
-              {isPriceValid ? `INR ${basePrice} x ${selectedSeats.length} ticket(s)` : 'Price details unavailable'}
+              {isPriceValid ? `${selectedSeats.length} ticket(s)` : 'Price details unavailable'}
             </span>
           </div>
           <span className="text-2xl font-black text-white font-outfit">
-            {isPriceValid ? `INR ${totalAmount}` : 'Price unavailable'}
+            {isPriceValid ? `INR ${grandTotal}` : 'Price unavailable'}
           </span>
         </div>
 

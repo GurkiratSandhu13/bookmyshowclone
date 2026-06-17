@@ -89,6 +89,48 @@ const ShowDetailPage = () => {
     });
   };
 
+  const getSelectedSeatsSummary = () => {
+    if (localSelectedSeats.length === 0 || !seatLayout) return { groups: [], grandTotal: 0 };
+
+    const flatLayout = seatLayout.flat();
+    const groups = {};
+    let grandTotal = 0;
+
+    localSelectedSeats.forEach(seatId => {
+      const seatObj = flatLayout.find(s => s.seatId === seatId);
+      if (seatObj) {
+        const tier = seatObj.tier || 'normal';
+        const price = seatObj.price || 0;
+        
+        if (!groups[tier]) {
+          groups[tier] = {
+            tierName: tier.charAt(0).toUpperCase() + tier.slice(1),
+            seats: [],
+            price: price,
+            subtotal: 0
+          };
+        }
+        groups[tier].seats.push(seatId);
+        groups[tier].subtotal += price;
+        grandTotal += price;
+      }
+    });
+
+    return {
+      groups: Object.values(groups),
+      grandTotal
+    };
+  };
+
+  const getPriceRangeString = () => {
+    if (!showDetails || !showDetails.tierPricing) return 'Price unavailable';
+    const prices = Object.values(showDetails.tierPricing).filter(p => typeof p === 'number');
+    if (prices.length === 0) return 'Price unavailable';
+    const minPrice = Math.min(...prices);
+    const maxPrice = Math.max(...prices);
+    return minPrice === maxPrice ? `INR ${minPrice}` : `INR ${minPrice} - ${maxPrice}`;
+  };
+
   const handleLockSeats = async () => {
     if (!user) {
       // Redirect to login if unauthenticated
@@ -104,9 +146,10 @@ const ShowDetailPage = () => {
     setLocking(true);
     setLockError(null);
     try {
+      const summary = getSelectedSeatsSummary();
       const lockData = {
         _id: id,
-        basePrice: showDetails.basePrice,
+        grandTotal: summary.grandTotal,
         ...showDetails
       };
       
@@ -157,7 +200,7 @@ const ShowDetailPage = () => {
         </div>
         <div className="bg-slate-900 border border-white/5 rounded-xl px-4 py-2 text-right">
           <span className="text-xs text-slate-400 block uppercase font-bold tracking-wider">Ticket Price</span>
-          <span className="text-lg font-black text-red-400 font-outfit">INR {showDetails.basePrice || 250}</span>
+          <span className="text-lg font-black text-red-400 font-outfit">{getPriceRangeString()}</span>
         </div>
       </div>
 
@@ -167,6 +210,34 @@ const ShowDetailPage = () => {
         {/* Left 3 Columns: Interactive Seat Map */}
         <div className="lg:col-span-3 glass rounded-2xl p-8 flex flex-col items-center overflow-x-auto">
           
+          {/* Pricing Legend */}
+          {showDetails.tierPricing && (
+            <div className="flex flex-wrap gap-6 mb-6 justify-center text-xs bg-slate-900/40 border border-white/5 rounded-xl px-6 py-3">
+              {Object.entries(showDetails.tierPricing).map(([tier, price]) => {
+                if (typeof price !== 'number') return null;
+                const dotColorMap = {
+                  normal: 'bg-emerald-500',
+                  executive: 'bg-cyan-500',
+                  prime: 'bg-amber-500',
+                  recliner: 'bg-fuchsia-500'
+                };
+                const nameMap = {
+                  normal: 'Normal',
+                  executive: 'Executive',
+                  prime: 'Prime',
+                  recliner: 'Recliner'
+                };
+                return (
+                  <div key={tier} className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${dotColorMap[tier] || 'bg-slate-400'}`} />
+                    <span className="text-slate-400 capitalize">{nameMap[tier] || tier}:</span>
+                    <span className="font-bold text-white font-mono">INR {price}</span>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+
           {/* Seat Status Legends */}
           <div className="flex flex-wrap gap-6 mb-12 justify-center text-xs">
             <div className="flex items-center gap-2">
@@ -187,14 +258,14 @@ const ShowDetailPage = () => {
             </div>
           </div>
 
+          {/* The Screen Line Curve */}
+          <div className="w-full max-w-xl text-center mb-10 mt-4">
+            <div className="w-full h-1 bg-gradient-to-r from-transparent via-red-500 to-transparent rounded-full shadow-[0_0_15px_rgba(239,68,68,0.5)] mb-1.5" />
+            <span className="text-[10px] uppercase font-bold text-slate-500 tracking-widest text-slate-400">SCREEN THIS WAY</span>
+          </div>
+
           {/* Seat Map Layout */}
           <SeatGrid seatLayout={seatLayout} selectedSeats={localSelectedSeats} onSeatClick={handleSeatClick} />
-
-          {/* The Screen Line Curve */}
-          <div className="w-full max-w-xl text-center mb-4">
-            <div className="w-full h-1 bg-gradient-to-r from-transparent via-red-500 to-transparent rounded-full shadow-[0_0_15px_rgba(239,68,68,0.5)] mb-1" />
-            <span className="text-[10px] uppercase font-bold text-slate-500 tracking-widest">SCREEN THIS WAY</span>
-          </div>
 
         </div>
 
@@ -215,14 +286,23 @@ const ShowDetailPage = () => {
                 {localSelectedSeats.length > 0 ? localSelectedSeats.join(', ') : 'None'}
               </span>
             </div>
-            <div className="flex justify-between text-sm">
-              <span className="text-slate-400">Ticket Price:</span>
-              <span className="text-slate-200">INR {showDetails.basePrice} x {localSelectedSeats.length}</span>
-            </div>
+            
+            {localSelectedSeats.length > 0 && getSelectedSeatsSummary().groups.map(group => (
+              <div key={group.tierName} className="text-xs flex flex-col gap-0.5 bg-slate-900/40 p-2.5 rounded-lg border border-white/5">
+                <div className="flex justify-between font-semibold text-white">
+                  <span>{group.tierName} ({group.seats.join(', ')})</span>
+                  <span className="font-mono text-slate-300">INR {group.subtotal}</span>
+                </div>
+                <div className="text-[10px] text-slate-400 font-mono">
+                  INR {group.price} x {group.seats.length}
+                </div>
+              </div>
+            ))}
+
             <div className="border-t border-white/5 pt-4 flex justify-between items-end">
               <span className="text-sm text-slate-400">Total Price:</span>
               <span className="text-xl font-black text-white font-outfit">
-                INR {showDetails.basePrice * localSelectedSeats.length}
+                INR {getSelectedSeatsSummary().grandTotal}
               </span>
             </div>
           </div>

@@ -196,17 +196,32 @@ app.post('/bookings', requireAuth, async (req, res, next) => {
 
     const { showId, seats } = tokenData;
 
-    // 3. Fetch basePrice from Show Service (direct HTTP call, not via gateway)
-    let showDetails;
+    // 3. Fetch seat layout and pricing from Show Service
+    let seatsDetails;
     try {
-      const showRes = await axios.get(`${process.env.SHOW_SERVICE_URL}/shows/${showId}`);
-      showDetails = showRes.data;
+      const seatsRes = await axios.get(`${process.env.SHOW_SERVICE_URL}/shows/${showId}/seats`);
+      seatsDetails = seatsRes.data;
     } catch (err) {
-      logger.error('Failed to fetch show details from Show Service:', { error: err.message });
-      return res.status(502).json({ error: 'Failed to retrieve show details. Downstream Show Service offline.' });
+      logger.error('Failed to fetch seat details from Show Service:', { error: err.message });
+      return res.status(502).json({ error: 'Failed to retrieve seat layout. Downstream Show Service offline.' });
     }
 
-    const amount = parseFloat(showDetails.basePrice) * seats.length;
+    const flatLayout = (seatsDetails.seatLayout || []).flat();
+    let amount = 0;
+    const invalidSeats = [];
+
+    seats.forEach(selectedSeatId => {
+      const seatObj = flatLayout.find(s => s.seatId === selectedSeatId);
+      if (seatObj) {
+        amount += Number(seatObj.price || 0);
+      } else {
+        invalidSeats.push(selectedSeatId);
+      }
+    });
+
+    if (invalidSeats.length > 0) {
+      return res.status(400).json({ error: `Selected seats contain invalid identifiers: ${invalidSeats.join(', ')}` });
+    }
 
     // 4. Create pending booking in PostgreSQL
     const insertQuery = `

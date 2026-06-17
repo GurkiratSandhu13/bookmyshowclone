@@ -11,7 +11,12 @@ const ShowSchema = new mongoose.Schema({
   totalSeats: { type: Number, required: true },
   availableSeats: { type: Number, required: true },
   bookedSeats: [{ type: String }], // ["A1", "A2"]
-  basePrice: { type: Number, required: true },
+  tierPricing: {
+    normal: { type: Number },
+    executive: { type: Number },
+    prime: { type: Number },
+    recliner: { type: Number }
+  },
   status: { type: String, enum: ['active', 'cancelled', 'housefull'], default: 'active' },
   createdAt: { type: Date, default: Date.now }
 });

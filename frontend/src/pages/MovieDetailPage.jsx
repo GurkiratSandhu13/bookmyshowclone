@@ -42,6 +42,14 @@ const MovieDetailPage = () => {
   };
   const dates = getNextDays();
 
+  const getShowPriceString = (show) => {
+    if (!show || !show.tierPricing) return 'Price unavailable';
+    const prices = Object.values(show.tierPricing).filter(p => typeof p === 'number');
+    if (prices.length === 0) return 'Price unavailable';
+    const minPrice = Math.min(...prices);
+    return `INR ${minPrice}+`;
+  };
+
   useEffect(() => {
     fetchMovieDetails();
     fetchMovieReviews();
@@ -285,7 +293,7 @@ const MovieDetailPage = () => {
                         >
                           <span className="text-sm font-bold text-white">{show.showTime}</span>
                           <span className="text-[10px] uppercase font-semibold text-slate-400">{show.format}</span>
-                          <span className="text-[10px] font-bold text-red-400 mt-1">INR {show.basePrice}</span>
+                          <span className="text-[10px] font-bold text-red-400 mt-1">{getShowPriceString(show)}</span>
                         </Link>
                       ))}
                     </div>

@@ -21,7 +21,7 @@ const PaymentPage = () => {
 
   if (!selectedShow) return null;
 
-  const totalAmount = selectedShow.basePrice * selectedSeats.length;
+  const totalAmount = selectedShow.grandTotal;
 
   const handlePaymentSubmit = async (e) => {
     e.preventDefault();

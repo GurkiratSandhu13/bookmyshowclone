@@ -1,9 +1,14 @@
 const mongoose = require('mongoose');
 
+const SeatSchema = new mongoose.Schema({
+  seatId: { type: String, required: true },
+  tier: { type: String, enum: ['normal', 'executive', 'prime', 'recliner'], required: true }
+}, { _id: false });
+
 const ScreenSchema = new mongoose.Schema({
   screenNumber: { type: Number, required: true },
   totalSeats: { type: Number, required: true },
-  seatLayout: [[String]] // 2D array, e.g. [["A1","A2"],["B1","B2"]]
+  seatLayout: [[SeatSchema]]
 });
 
 const TheatreSchema = new mongoose.Schema({
